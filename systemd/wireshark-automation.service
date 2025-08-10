@@ -1,0 +1,25 @@
+[Unit]
+Description=WiresharkAutomation Packet Sniffer
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/ABSOLUTE/PROJECT/PATH
+EnvironmentFile=/etc/default/wireshark-automation
+ExecStart=/ABSOLUTE/PROJECT/PATH/bin/run_sniffer.sh
+Restart=always
+RestartSec=5
+
+# Hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full
+ProtectHome=no
+ReadWritePaths=/ABSOLUTE/PROJECT/PATH/outputs
+CapabilityBoundingSet=CAP_NET_RAW CAP_NET_ADMIN
+AmbientCapabilities=CAP_NET_RAW CAP_NET_ADMIN
+
+[Install]
+WantedBy=multi-user.target
+

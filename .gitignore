@@ -1,0 +1,30 @@
+cat > .gitignore << 'EOF'
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.egg-info/
+.venv/
+venv/
+.env
+
+# IDE/OS
+.vscode/
+.idea/
+.DS_Store
+
+# Project outputs & captures
+outputs/
+!outputs/.gitkeep
+*.pcap
+
+# Streamlit
+.streamlit/
+
+# Logs
+*.log
+EOF
+
+mkdir -p outputs config
+touch outputs/.gitkeep
+

@@ -1,0 +1,86 @@
+#!/usr/bin/env python3
+import argparse, os, subprocess, sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+PY = os.environ.get("PYTHON_BIN", sys.executable or "python3")
+
+def run(cmd, **kw):
+    print("➜", " ".join(cmd))
+    sys.exit(subprocess.call(cmd, **kw))
+
+def cmd_capture(args):
+    sniffer = os.path.join(ROOT, "capture", "sniffer.py")
+    out_csv = args.csv or os.path.join(ROOT, "outputs", "packets.csv")
+    alerts = args.alerts or os.path.join(ROOT, "outputs", "alerts.csv")
+    cmd = [PY, sniffer]
+    if args.interface: cmd += ["-i", args.interface]
+    if args.profile:   cmd += ["--profile", args.profile]
+    if args.filter:    cmd += ["-f", args.filter]
+    if args.rotate:    cmd += ["--rotate-seconds", str(args.rotate)]
+    if args.max_files: cmd += ["--max-files", str(args.max_files)]
+    if args.stats:     cmd += ["--stats-every", str(args.stats)]
+    if args.count:     cmd += ["-c", str(args.count)]
+    cmd += ["--csv", out_csv, "--alerts", alerts]
+    # Need root for raw sockets:
+    if os.geteuid() != 0:
+        cmd = ["sudo", "-E"] + cmd
+    run(cmd)
+
+def cmd_dashboard(_):
+    app = os.path.join(ROOT, "dashboard", "app.py")
+    run(["streamlit", "run", app])
+
+def cmd_report(args):
+    rep = os.path.join(ROOT, "reports", "generate_report.py")
+    out_csv = args.csv or os.path.join(ROOT, "outputs", "packets.csv")
+    alerts = args.alerts or os.path.join(ROOT, "outputs", "alerts.csv")
+    run([PY, rep, "--csv", out_csv, "--alerts", alerts])
+
+def cmd_service(args):
+    unit = "wireshark-automation.service"
+    base = ["sudo", "systemctl"]
+    if args.action == "install":
+        script = os.path.join(ROOT, "bin", "install_service.sh")
+        run(["bash", script])
+    elif args.action == "uninstall":
+        script = os.path.join(ROOT, "bin", "uninstall_service.sh")
+        run(["bash", script])
+    elif args.action in {"start","stop","restart","status","enable","disable"}:
+        run(base + [args.action, unit])
+    elif args.action == "logs":
+        run(["sudo", "journalctl", "-u", unit, "-f"])
+
+def main():
+    p = argparse.ArgumentParser(prog="wa", description="WiresharkAutomation helper CLI")
+    sub = p.add_subparsers(dest="cmd", required=True)
+
+    c = sub.add_parser("capture", help="Run the sniffer")
+    c.add_argument("-i", "--interface")
+    c.add_argument("--profile", choices=["web","dns","all"])
+    c.add_argument("-f", "--filter")
+    c.add_argument("--rotate", type=int, default=60)
+    c.add_argument("--max-files", type=int, default=10)
+    c.add_argument("--stats", type=int, default=10)
+    c.add_argument("-c", "--count", type=int, default=0)
+    c.add_argument("--csv")
+    c.add_argument("--alerts")
+    c.set_defaults(func=cmd_capture)
+
+    d = sub.add_parser("dashboard", help="Run Streamlit dashboard")
+    d.set_defaults(func=cmd_dashboard)
+
+    r = sub.add_parser("report", help="Generate Markdown/HTML report")
+    r.add_argument("--csv")
+    r.add_argument("--alerts")
+    r.set_defaults(func=cmd_report)
+
+    s = sub.add_parser("service", help="Manage systemd service")
+    s.add_argument("action", choices=["install","uninstall","start","stop","restart","status","enable","disable","logs"])
+    s.set_defaults(func=cmd_service)
+
+    args = p.parse_args()
+    args.func(args)
+
+if __name__ == "__main__":
+    main()
+
